@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f8ef">
+  <meta name="description" content="Serena 私心超推的台灣手搖飲清單。按店家或類別找飲料，糖冰和加料也幫你記好。">
+  <title>Serena 推薦清單｜手搖飲指南</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script defer src="./drinks.js"></script>
+  <script defer src="./app.js"></script>
+</head>
+<body>
+  <header class="site-header" id="top">
+    <div class="wrap header-content">
+      <a class="brand" href="#top"><span class="brand-icon" aria-hidden="true"><span class="cup"></span></span><span>Serena<span class="brand-dot">.</span><small>手搖飲指南</small></span></a>
+      <nav aria-label="主要導覽">
+        <a href="#picker">今天喝什麼</a>
+        <a href="#menu">推薦清單</a>
+        <a href="#avoid">避雷筆記</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <p class="eyebrow"><button class="easter-egg-trigger egg-glyph" type="button" data-egg="packing" data-taps="3" aria-label="首頁小星星" aria-haspopup="dialog">✦</button> SERENA’S DRINK GUIDE</p>
+        <h1 id="hero-title">Serena<br><span>推薦清單<button class="hero-dot easter-egg-trigger egg-glyph" type="button" data-egg="mochi-cat" data-taps="3" aria-label="首頁大標題的句點" aria-haspopup="dialog">.</button></span></h1>
+        <p class="intro">這裡的每一杯，都是我超級推的。<br>糖冰、加料怎麼點，我都幫你記好了！</p>
+        <div class="hero-actions">
+          <a class="button primary" href="#menu">看推薦清單</a>
+          <a class="button outline" href="#picker">幫我選一杯</a>
+        </div>
+      </div>
+      <div class="hero-photo">
+        <div class="hero-image">
+          <img src="./assets/hero.jpg" alt="珍珠鮮奶茶與葡萄柚果茶" width="1536" height="1024">
+          <button class="photo-egg-trigger pearl-trigger easter-egg-trigger" type="button" data-egg="resignation" aria-label="奶茶杯底的一顆珍珠" aria-haspopup="dialog"></button>
+          <button class="photo-egg-trigger grapefruit-trigger easter-egg-trigger" type="button" data-egg="sliding-door-cat" data-taps="3" aria-label="果茶裡的葡萄柚切片" aria-haspopup="dialog"></button>
+        </div>
+        <div class="photo-stamp">私心<br>超推 <button class="easter-egg-trigger egg-glyph" type="button" data-egg="briefcase" data-taps="3" aria-label="印章上的愛心" aria-haspopup="dialog">♥</button></div>
+      </div>
+    </section>
+
+    <section class="picker" id="picker" aria-labelledby="picker-title">
+      <div class="picker-main">
+        <h2 id="picker-title">不知道要喝什麼<button class="easter-egg-trigger egg-glyph" type="button" data-egg="will-ferrell" data-taps="3" aria-label="不知道要喝什麼的問號" aria-haspopup="dialog">？</button></h2>
+        <p>選一個今天想喝的口味。</p>
+        <div class="chips" id="preferences" role="group" aria-label="飲料偏好">
+          <button type="button" data-preference="咀嚼" aria-pressed="false"><span aria-hidden="true">◉</span> 想咀嚼</button>
+          <button type="button" data-preference="果茶" aria-pressed="false"><span aria-hidden="true">✳</span> 果茶</button>
+          <button type="button" data-preference="鮮奶茶" aria-pressed="false"><span aria-hidden="true">♧</span> 鮮奶茶</button>
+          <button type="button" data-preference="清爽" aria-pressed="false"><span aria-hidden="true">✦</span> 清爽</button>
+          <button type="button" data-preference="CP 值" aria-pressed="false" title="Serena 註記加料不用錢的品項"><span aria-hidden="true">♡</span> CP 值</button>
+        </div>
+        <div id="suggestions" class="suggestions" hidden>
+          <p id="suggestion-summary" aria-live="polite"></p>
+          <ul id="suggestion-list"></ul>
+          <a id="more-suggestions" href="#menu" class="text-action">在推薦清單看全部符合的飲料</a>
+        </div>
+      </div>
+      <div class="picker-wheel">
+        <div class="mini-wheel"><button class="easter-egg-trigger wheel-center" type="button" data-egg="supper" data-taps="3" aria-label="迷你轉盤中心" aria-haspopup="dialog"></button></div>
+        <div>
+          <p>還是不知道怎麼選？</p>
+          <button class="button primary" type="button" id="open-wheel">交給轉盤</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="menu" id="menu" aria-labelledby="menu-title">
+      <div class="section-head">
+        <h2 id="menu-title">推薦清單<button class="hero-dot easter-egg-trigger egg-glyph" type="button" data-egg="before-after" aria-label="推薦清單的句點" aria-haspopup="dialog">.</button></h2>
+        <div class="view-switch" id="view-switch" role="group" aria-label="清單瀏覽方式">
+          <button type="button" data-view="category" aria-pressed="true">依類別</button>
+          <button type="button" data-view="shop" aria-pressed="false">依店家</button>
+        </div>
+      </div>
+      <div class="menu-toolbar">
+        <div class="tabs" id="category-filters" role="group" aria-label="飲料類別">
+          <button type="button" data-category="" aria-pressed="true">全部 <span></span></button>
+          <button type="button" data-category="奶" aria-pressed="false">鮮奶茶 <span></span></button>
+          <button type="button" data-category="果" aria-pressed="false">果茶 / 茶 <span></span></button>
+        </div>
+        <label class="shop-select" id="shop-filter-label" hidden><span class="sr-only">篩選店家</span><select id="shop-filter"></select></label>
+        <form class="search" id="search-form" role="search" autocomplete="off">
+          <label class="sr-only" for="search">搜尋店家、品名或加料</label>
+          <input type="search" id="search" placeholder="搜尋店家、品名或加料" enterkeyhint="search" spellcheck="false">
+          <button class="search-submit" type="submit" aria-label="搜尋"><span class="search-icon" aria-hidden="true"></span></button>
+        </form>
+      </div>
+      <div class="results-meta">
+        <p id="results-count" role="status"></p>
+        <button type="button" class="text-action" id="clear-filters" hidden>清除篩選</button>
+      </div>
+      <div id="results"></div>
+      <noscript><p>請啟用 JavaScript 以瀏覽飲料清單與使用轉盤。</p></noscript>
+    </section>
+
+    <section class="avoid" id="avoid" aria-labelledby="avoid-title">
+      <div class="avoid-title">
+        <button class="avoid-mark easter-egg-trigger" type="button" data-egg="bye" data-taps="3" aria-label="避雷驚嘆號" aria-haspopup="dialog">!</button>
+        <div><h2 id="avoid-title">避雷筆記</h2><p>Serena 喝過這幾杯，下次會跳過。</p></div>
+      </div>
+      <div class="avoid-grid" id="avoid-list"></div>
+    </section>
+  </main>
+
+  <footer class="site-footer"><div class="wrap"><span>Serena<button class="brand-dot easter-egg-trigger egg-glyph" type="button" data-egg="smile" aria-label="頁尾 Serena 的句點" aria-haspopup="dialog">.</button> 手搖飲指南</span><a href="#top">回到頂端</a></div></footer>
+
+  <dialog id="wheel-dialog" aria-labelledby="wheel-title">
+    <div class="dialog-inner">
+      <form method="dialog"><button class="close-dialog" aria-label="關閉轉盤">×</button></form>
+      <h2 id="wheel-title">手搖飲轉盤</h2>
+      <p id="wheel-pool"></p>
+      <div class="wheel-stage" aria-hidden="true"><span class="wheel-pointer"></span><div class="wheel-disc" id="wheel-disc"><span>♥</span></div></div>
+      <div id="wheel-result" class="wheel-result" role="status"></div>
+      <button type="button" id="spin-wheel" class="button primary">開始轉</button>
+    </div>
+  </dialog>
+
+  <dialog id="message-dialog" class="message-dialog" aria-labelledby="secret-message">
+    <div class="message-content">
+      <form method="dialog"><button class="close-dialog" aria-label="關閉訊息" autofocus>×</button></form>
+      <div class="message-body">
+        <p id="secret-message"></p>
+        <div class="message-stickers" id="message-stickers" aria-hidden="true" hidden></div>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="egg-dialog" class="egg-dialog" aria-label="離職迷因">
+    <div class="egg-content">
+      <form method="dialog"><button class="close-dialog" aria-label="關閉彩蛋" autofocus>×</button></form>
+      <div id="egg-media"></div>
+      <a id="egg-source" class="egg-source" target="_blank" rel="noopener noreferrer" hidden></a>
+    </div>
+  </dialog>
+</body>
+</html>
