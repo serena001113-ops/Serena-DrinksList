@@ -16,7 +16,23 @@ const disc = byId("wheel-disc");
 const spinButton = byId("spin-wheel");
 const wheelResult = byId("wheel-result");
 const messageDialog = byId("message-dialog");
-const wheelMessages = { 5: "不要再轉了", 7: "怎麼還沒決定?", 10: "你乾脆不要喝" };
+const wheelMessages = {
+  5: "不要再轉了",
+  7: "怎麼還沒決定?",
+  10: "你乾脆不要喝",
+  15: "==? 講不聽",
+  20: "有這樣的堅持做什麼都會成功 (懶得講)",
+};
+const clickMessages = { 100: "不要再點了", 150: " 你找不到了" };
+const otherNameMessage = "你在想什麼?? 以為 serena 可以其他人也可以嗎";
+const missingDrinkMessage = "可能是我沒喝到、沒有記憶點、或是很難喝 ";
+const givenNames = new Set((
+  "alex alice amy andy anna ben bella betty bob brian carol cathy charlie chris claire dan daniel danny david diana " +
+  "edward emily emma eric eva gary grace helen henry jack jacob james jane jason jay jenny jessica jim joe john " +
+  "julia kate kevin kyle leo lily linda lisa lucas lucy mark mary matt michael mike nina olivia oscar peter rachel " +
+  "ryan sam sarah serena sophia steven tina tom tony vivian wendy william"
+).split(" "));
+const chineseSurnames = "王李張刘劉陳陈楊杨黃黄趙赵吳吴周徐孫孙馬马朱胡郭何高林羅罗鄭郑梁謝谢宋唐許许韓韩鄧邓曹彭曾蕭萧肖蘇苏潘蔡蔣蒋葉叶阮呂吕盧卢丁田程傅沈顏颜方石姚譚谭廖鄒邹熊金陸陆邱丘江尹薛段雷侯龍龙史陶賀贺顧顾毛郝龔龚邵萬万錢钱戴嚴严鍾钟鐘洪余游藍蓝柯詹翁白賴赖簡简杜張范趙趙";
 const searchMessages = {
   "6:3816705537": {
     text: "是不是覺得我不在的公司變的很無聊?",
@@ -46,6 +62,24 @@ function element(tag, className, content) {
 
 function normalize(text) {
   return text.normalize("NFKC").toLocaleLowerCase().replace(/\s/g, "");
+}
+
+function matchDrink(drink, query) {
+  const keywords = [drink.shop || unspecifiedShop, drink.name, drink.order, drink.custom, drink.note, ...drink.tags];
+  return normalize(keywords.join(" ")).includes(query);
+}
+
+function looksLikePerson(text) {
+  const name = text.normalize("NFKC").trim();
+  if (/茶|飲|饮|咖啡|奶|果汁|珍珠|波霸|拿鐵|拿铁|茶凍|冬瓜|甘蔗|可可|芋頭|(?:^|\s)(?:tea|coffee|boba|milk|cafe|juice|latte|drinks?)(?:$|\s)/i.test(name)) return false;
+  if (/^[\p{Script=Han}]{2,3}$/u.test(name)) {
+    return chineseSurnames.includes(name[0]) || /^小[明美華华杰傑芳強强]/.test(name);
+  }
+  if (/^(?:歐陽|欧阳|司馬|司马|司徒|諸葛|诸葛|上官)[\p{Script=Han}]{1,2}$/u.test(name)) return true;
+  if (!/^[A-Za-z]+(?:[-' ][A-Za-z]+){0,3}$/.test(name)) return false;
+  const words = name.toLowerCase().split(" ");
+  return givenNames.has(words[0].split("-")[0])
+    || (words.length > 1 && /^(?:chang|chen|huang|hsu|lee|li|lin|liu|wang|wu|tsai|tseng|yang|zhang|smith|johnson|brown|williams|jones|garcia|martin)$/.test(words.at(-1)));
 }
 
 function searchFingerprint(text) {
@@ -110,8 +144,7 @@ function render() {
   const matches = preferenceMatches.filter(drink => {
     if (state.view === "category" && state.category && drink.category !== state.category) return false;
     if (state.view === "shop" && state.shop && (drink.shop || unspecifiedShop) !== state.shop) return false;
-    const keywords = [drink.shop || unspecifiedShop, drink.name, drink.order, drink.custom, drink.note, ...drink.tags];
-    return normalize(keywords.join(" ")).includes(query);
+    return matchDrink(drink, query);
   });
 
   byId("suggestions").hidden = !state.preference;
@@ -187,13 +220,21 @@ search.addEventListener("input", () => {
 });
 byId("search-form").addEventListener("submit", event => {
   event.preventDefault();
-  const easterEgg = searchMessages[searchFingerprint(search.value)];
+  const fingerprint = searchFingerprint(search.value);
+  const easterEgg = searchMessages[fingerprint];
+  const query = normalize(search.value);
   state.query = easterEgg ? "" : search.value;
   if (easterEgg) search.value = "";
   render();
   if (easterEgg) {
     search.focus();
     showMessage(easterEgg.text, "search", easterEgg.stickers);
+    discoverEgg("search:" + fingerprint);
+  } else if (query && !drinks.some(drink => matchDrink(drink, query))) {
+    const person = looksLikePerson(search.value);
+    search.focus();
+    showMessage(person ? otherNameMessage : missingDrinkMessage, person ? "search" : "search-feedback");
+    if (person) discoverEgg("search:other-person");
   }
 });
 byId("clear-filters").addEventListener("click", () => {
@@ -228,7 +269,7 @@ byId("open-wheel").addEventListener("click", () => {
 
 spinButton.addEventListener("click", () => {
   const index = Math.floor(Math.random() * wheelPool.length);
-  const drink = wheelPool[index];
+  const drink = completedSpins < 20 ? wheelPool[index] : null;
   const targetAngle = 360 - (index + 0.5) * (360 / wheelPool.length);
   const endRotation = rotation + 4 * 360 + (targetAngle - rotation % 360 + 360) % 360;
   const startTransform = `rotate(${rotation}deg)`;
@@ -239,19 +280,22 @@ spinButton.addEventListener("click", () => {
   const showWinner = () => {
     rotation = endRotation;
     disc.style.transform = endTransform;
-    wheelResult.replaceChildren(
-      element("p", "", drink.shop || unspecifiedShop),
-      element("strong", "", drink.name),
-    );
-    const order = [drink.order, drink.custom].filter(Boolean).join(" ｜ ");
+    wheelResult.replaceChildren();
+    if (drink) wheelResult.append(element("p", "", drink.shop || unspecifiedShop));
+    wheelResult.append(element("strong", "", drink?.name || "白開水"));
+    const order = [drink?.order, drink?.custom].filter(Boolean).join(" ｜ ");
     if (order) wheelResult.append(element("p", "order", order));
-    if (drink.note) wheelResult.append(element("p", "drink-note", drink.note));
+    if (drink?.note) wheelResult.append(element("p", "drink-note", drink.note));
     spinButton.textContent = "再轉一次";
     spinButton.disabled = false;
     spinButton.focus();
     completedSpins += 1;
     const message = wheelMessages[completedSpins];
-    if (message) showMessage(message, "wheel");
+    if (message) {
+      showMessage(message, "wheel");
+      discoverEgg("wheel:" + completedSpins);
+    }
+    if (!drink) discoverEgg("wheel:water");
   };
 
   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || !disc.animate) {
@@ -360,11 +404,73 @@ for (const trigger of document.querySelectorAll("[data-egg]")) {
     eggMedia.replaceChildren(media);
     media.src = image;
     eggDialog.showModal();
+    discoverEgg("picture:" + trigger.dataset.egg);
   });
 }
 eggDialog.addEventListener("close", () => {
   eggMedia.replaceChildren();
   eggTrigger?.focus();
+});
+
+const eggChecklist = new Set([
+  ...Object.keys(easterEggs).map(key => "picture:" + key),
+  ...Object.keys(searchMessages).map(key => "search:" + key),
+  ...Object.keys(wheelMessages).map(key => "wheel:" + key),
+  ...Object.keys(clickMessages).map(key => "click:" + key),
+  "search:other-person",
+  "wheel:water",
+]);
+const discoveries = new Set();
+const pendingClickMessages = [];
+const confettiColors = ["#2d7251", "#f2bc5b", "#e37e68", "#a46c9f", "#96b9a0"];
+let totalClicks = 0;
+let celebrated = false;
+
+function discoverEgg(key) {
+  if (eggChecklist.has(key)) discoveries.add(key);
+  flushPageSurprises();
+}
+
+function flushPageSurprises() {
+  if (messageDialog.open || eggDialog.open) return;
+  if (pendingClickMessages.length) {
+    const milestone = pendingClickMessages.shift();
+    showMessage(clickMessages[milestone], "click");
+    discoverEgg("click:" + milestone);
+    return;
+  }
+  if (dialog.open || celebrated || discoveries.size !== eggChecklist.size) return;
+  celebrated = true;
+
+  const celebration = byId("celebration");
+  const confetti = byId("confetti");
+  if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    for (let piece = 0; piece < 64; piece += 1) {
+      const ribbon = element("span", "confetti-piece");
+      ribbon.style.left = (piece / 63) * 100 + "%";
+      ribbon.style.background = confettiColors[piece % confettiColors.length];
+      ribbon.style.animationDelay = (piece % 11) * 65 + "ms";
+      ribbon.style.setProperty("--drift", (piece % 2 ? -1 : 1) * (18 + piece % 46) + "px");
+      ribbon.style.setProperty("--turn", (piece % 2 ? -1 : 1) * (260 + piece * 13) + "deg");
+      confetti.append(ribbon);
+    }
+  }
+  celebration.hidden = false;
+  window.setTimeout(() => {
+    celebration.hidden = true;
+    confetti.replaceChildren();
+  }, 4800);
+}
+
+for (const modal of [dialog, eggDialog, messageDialog]) {
+  modal.addEventListener("close", flushPageSurprises);
+}
+document.addEventListener("click", () => {
+  totalClicks += 1;
+  if (clickMessages[totalClicks]) {
+    pendingClickMessages.push(totalClicks);
+    flushPageSurprises();
+  }
 });
 
 for (const { shop, orders, note } of avoidRows) {

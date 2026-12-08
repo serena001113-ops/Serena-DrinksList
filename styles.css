@@ -153,6 +153,17 @@ dialog::backdrop { background: #173b2a80; }
 .message-dialog[data-presentation="search"] { width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; border: 0; border-radius: 0; background: var(--mint); }
 .message-dialog[data-presentation="search"] .message-content { min-height: 100%; padding-inline: max(20px, 8vw); }
 .message-dialog[data-presentation="search"] .close-dialog { top: 18px; right: 18px; background: var(--white); }
+.celebration { position: fixed; z-index: 10; inset: 0; display: grid; place-items: center; overflow: hidden; pointer-events: none; }
+.celebration p { z-index: 1; margin: 0; padding: 14px 26px; border: 1px solid var(--line); border-radius: 14px; background: var(--white); box-shadow: 0 7px 32px #22442f28; font: 800 clamp(1.5rem, 5vw, 2.25rem)/1.4 var(--display); }
+.confetti { position: absolute; inset: 0; overflow: hidden; }
+.confetti-piece { position: absolute; top: -20px; width: 9px; height: 14px; border-radius: 2px; animation: confetti-fall 3.2s ease-in both; }
+.confetti-piece:nth-child(3n) { width: 7px; height: 7px; border-radius: 50%; }
+@keyframes confetti-fall {
+  0% { transform: translate(0, -14px) rotate(0); opacity: 0; }
+  12% { opacity: 1; }
+  80% { opacity: 1; }
+  100% { transform: translate(var(--drift), 105vh) rotate(var(--turn)); opacity: 0; }
+}
 .egg-dialog { width: min(530px, calc(100% - 24px)); }
 .egg-content { position: relative; display: grid; justify-items: center; }
 .egg-content .close-dialog { z-index: 1; box-shadow: 0 1px 6px #132e2a60; }
