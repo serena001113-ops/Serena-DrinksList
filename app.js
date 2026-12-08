@@ -163,8 +163,10 @@ function render() {
   shopFilter.value = state.shop;
 
   const preferenceMatches = drinks.filter(matchesPreference);
+  const browsingShops = state.view === "shop";
+  const menuDrinks = browsingShops ? drinks : preferenceMatches;
   const query = normalize(state.query);
-  const matches = preferenceMatches.filter(drink => {
+  const matches = menuDrinks.filter(drink => {
     if (state.view === "category" && state.category && drink.category !== state.category) return false;
     if (state.view === "shop" && state.shop && (drink.shop || unspecifiedShop) !== state.shop) return false;
     return matchDrink(drink, query);
@@ -184,8 +186,9 @@ function render() {
     const category = button.dataset.category;
     button.querySelector("span").textContent = preferenceMatches.filter(drink => !category || drink.category === category).length;
   }
-  byId("results-count").textContent = `${state.preference ? state.preference + "・" : ""}顯示 ${matches.length} 款推薦`;
-  byId("clear-filters").hidden = !(state.preference || state.category || state.shop || state.query);
+  const activePreference = browsingShops ? "" : state.preference;
+  byId("results-count").textContent = `${activePreference ? activePreference + "・" : ""}顯示 ${matches.length} 款推薦`;
+  byId("clear-filters").hidden = !(activePreference || state.category || state.shop || state.query);
   results.replaceChildren();
   if (!matches.length) {
     results.append(element("p", "empty", "找不到符合的飲料，試試其他關鍵字或清除篩選。"));
@@ -220,11 +223,10 @@ for (const [groupId, key] of [["view-switch", "view"], ["category-filters", "cat
     const value = button.dataset[key];
     if (key === "preference") {
       state.preference = state.preference === value ? "" : value;
-      resetMenuFilters();
+      if (state.view === "category") resetMenuFilters();
     } else if (key === "view" && value !== state.view) {
       state.view = value;
-      state.category = "";
-      state.shop = "";
+      resetMenuFilters();
     } else {
       state[key] = value;
     }
@@ -236,10 +238,13 @@ shopFilter.add(new Option("所有店家", ""));
 for (const shop of shopNames) shopFilter.add(new Option(shop, shop));
 shopFilter.addEventListener("change", () => {
   state.shop = shopFilter.value;
+  state.query = "";
+  search.value = "";
   render();
 });
 search.addEventListener("input", () => {
   state.query = search.value;
+  if (state.view === "shop" && normalize(state.query)) state.shop = "";
   render();
 });
 byId("search-form").addEventListener("submit", event => {
@@ -268,6 +273,7 @@ byId("clear-filters").addEventListener("click", () => {
   search.focus();
 });
 byId("more-suggestions").addEventListener("click", () => {
+  state.view = "category";
   resetMenuFilters();
   render();
 });
@@ -471,12 +477,18 @@ const eggChecklist = new Set([
 const discoveries = new Set();
 const pendingClickMessages = [];
 const confettiColors = ["#2d7251", "#f2bc5b", "#e37e68", "#a46c9f", "#96b9a0"];
-let totalClicks = 0;
+let clicksWithoutNewEgg = 0;
 let celebrated = false;
 let certificateReady = false;
 
 function discoverEgg(key) {
-  if (eggChecklist.has(key)) discoveries.add(key);
+  if (eggChecklist.has(key) && !discoveries.has(key)) {
+    discoveries.add(key);
+    if (!key.startsWith("click:")) {
+      clicksWithoutNewEgg = 0;
+      pendingClickMessages.length = 0;
+    }
+  }
   flushPageSurprises();
 }
 
@@ -524,13 +536,14 @@ function flushPageSurprises() {
 for (const modal of [dialog, eggDialog, messageDialog, certificateDialog]) {
   modal.addEventListener("close", flushPageSurprises);
 }
-document.addEventListener("click", () => {
-  totalClicks += 1;
-  if (clickMessages[totalClicks]) {
-    pendingClickMessages.push(totalClicks);
-    flushPageSurprises();
+document.addEventListener("click", event => {
+  if (event.target.closest?.("dialog, #search-form")) return;
+  clicksWithoutNewEgg += 1;
+  if (clickMessages[clicksWithoutNewEgg] && !discoveries.has("click:" + clicksWithoutNewEgg)) {
+    pendingClickMessages.push(clicksWithoutNewEgg);
   }
-});
+}, true);
+document.addEventListener("click", flushPageSurprises);
 
 for (const { shop, orders, note } of avoidRows) {
   const card = element("article", "avoid-card");
