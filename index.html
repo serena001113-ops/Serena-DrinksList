@@ -64,7 +64,10 @@
         <div class="mini-wheel"><button class="easter-egg-trigger wheel-center" type="button" data-egg="supper" data-taps="3" aria-label="迷你轉盤中心" aria-haspopup="dialog"></button></div>
         <div>
           <p>還是不知道怎麼選？</p>
-          <button class="button primary" type="button" id="open-wheel">交給轉盤</button>
+          <div class="wheel-actions">
+            <button class="button primary" type="button" id="open-wheel">抽飲料</button>
+            <button class="button outline" type="button" id="open-shop-wheel">抽店家</button>
+          </div>
         </div>
       </div>
     </section>
@@ -116,7 +119,10 @@
       <p id="wheel-pool"></p>
       <div class="wheel-stage" aria-hidden="true"><span class="wheel-pointer"></span><div class="wheel-disc" id="wheel-disc"><span>♥</span></div></div>
       <div id="wheel-result" class="wheel-result" role="status"></div>
-      <button type="button" id="spin-wheel" class="button primary">開始轉</button>
+      <div class="wheel-actions dialog-actions">
+        <button type="button" id="spin-wheel" class="button primary">開始轉</button>
+        <a id="show-wheel-shop" class="button outline" href="#menu" hidden>查看這家推薦</a>
+      </div>
     </div>
   </dialog>
 
@@ -141,5 +147,21 @@
     <div class="confetti" id="confetti" aria-hidden="true"></div>
     <p role="status">彩蛋全收集！</p>
   </div>
+  <dialog id="certificate-dialog" class="certificate-dialog" aria-labelledby="certificate-title">
+    <form method="dialog"><button class="close-dialog" aria-label="關閉離職證明書" autofocus>×</button></form>
+    <article class="certificate">
+      <p class="certificate-brand" lang="en">Serena’s Drink Guide</p>
+      <h2 id="certificate-title">彩蛋離職證明書</h2>
+      <span class="certificate-rule" aria-hidden="true">✦</span>
+      <div class="certificate-statement">
+        <p>茲證明你已找齊本站所有彩蛋。</p>
+        <p>最後一項交接是去喝飲料。</p>
+      </div>
+      <div class="certificate-issue">
+        <p class="certificate-signer"><b>Serena</b><small>核發人</small></p>
+        <span class="certificate-seal"><span class="certificate-pearl" aria-hidden="true"></span>全數找到</span>
+      </div>
+    </article>
+  </dialog>
 </body>
 </html>

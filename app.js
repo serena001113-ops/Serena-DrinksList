@@ -2,10 +2,10 @@ const categories = { "奶": "鮮奶茶", "果": "果茶 / 茶" };
 const drinks = drinkRows.map(([category, shop, name, order = "", custom = "", note = "", tags = []]) => ({
   category, shop, name, order, custom, note, tags,
 }));
-const shopNames = [...new Set(drinks.map(drink => drink.shop).filter(Boolean))]
+const knownShops = [...new Set(drinks.map(drink => drink.shop).filter(Boolean))]
   .sort((left, right) => left.localeCompare(right, "zh-Hant"));
 const unspecifiedShop = "店家待補";
-if (drinks.some(drink => !drink.shop)) shopNames.push(unspecifiedShop);
+const shopNames = drinks.some(drink => !drink.shop) ? [...knownShops, unspecifiedShop] : knownShops;
 const state = { view: "category", category: "", shop: "", query: "", preference: "" };
 const byId = id => document.getElementById(id);
 const results = byId("results");
@@ -15,7 +15,11 @@ const dialog = byId("wheel-dialog");
 const disc = byId("wheel-disc");
 const spinButton = byId("spin-wheel");
 const wheelResult = byId("wheel-result");
+const openDrinkWheel = byId("open-wheel");
+const openShopWheel = byId("open-shop-wheel");
+const shopResultLink = byId("show-wheel-shop");
 const messageDialog = byId("message-dialog");
+const certificateDialog = byId("certificate-dialog");
 const wheelMessages = {
   5: "不要再轉了",
   7: "怎麼還沒決定?",
@@ -49,6 +53,7 @@ const searchMessages = {
 };
 const wheelColors = ["#e4a08b", "#eec665", "#74a686", "#eadea8", "#d98466", "#a2c7a1", "#f4daa1", "#4e8363"];
 let wheelPool = [];
+let wheelOpener = openDrinkWheel;
 let rotation = 0;
 let spinAnimation;
 let completedSpins = 0;
@@ -113,6 +118,23 @@ function matchesPreference(drink) {
   }
 }
 
+function appendCalories(card, shop, name) {
+  const entries = drinkCalories[`${shop}｜${name}`];
+  if (!entries) return;
+  const list = element("ul", "calorie-list");
+  for (const [values, condition, source, url, detail] of entries) {
+    const item = element("li", "calorie-entry");
+    const link = element("a", "", source);
+    link.href = url;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    item.append(element("strong", "", values), element("span", "", `${condition} · `), link);
+    if (detail) item.append(element("small", "", detail));
+    list.append(item);
+  }
+  card.append(list);
+}
+
 function makeDrinkCard(drink) {
   const card = element("article", "drink-card");
   const meta = element("p", "drink-top");
@@ -122,6 +144,7 @@ function makeDrinkCard(drink) {
   const order = [drink.order, drink.custom].filter(Boolean).join(" ｜ ");
   if (order) card.append(element("p", "order", order));
   if (drink.note) card.append(element("p", "drink-note", drink.note));
+  appendCalories(card, drink.shop, drink.name);
   return card;
 }
 
@@ -154,7 +177,8 @@ function render() {
   byId("suggestion-list").replaceChildren(...preferenceMatches.slice(0, 3).map(drink =>
     element("li", "", [drink.shop || unspecifiedShop, drink.name, drink.custom].filter(Boolean).join("・"))));
   byId("more-suggestions").hidden = !preferenceMatches.length;
-  byId("open-wheel").disabled = !preferenceMatches.length;
+  openDrinkWheel.disabled = !preferenceMatches.length;
+  openShopWheel.disabled = !knownShops.length;
 
   for (const button of byId("category-filters").querySelectorAll("button")) {
     const category = button.dataset.category;
@@ -248,9 +272,12 @@ byId("more-suggestions").addEventListener("click", () => {
   render();
 });
 
-byId("open-wheel").addEventListener("click", () => {
-  wheelPool = drinks.filter(matchesPreference);
+function openWheel(opener, byShop) {
+  wheelPool = byShop
+    ? knownShops.map(shop => ({ name: shop, shopResult: shop }))
+    : drinks.filter(matchesPreference);
   if (!wheelPool.length) return;
+  wheelOpener = opener;
   const arc = 360 / wheelPool.length;
   const slices = wheelPool.map((_, index) =>
     `${wheelColors[index % wheelColors.length]} ${index * arc}deg ${(index + 1) * arc}deg`);
@@ -259,12 +286,28 @@ byId("open-wheel").addEventListener("click", () => {
     : wheelColors[0];
   disc.style.transform = "";
   rotation = 0;
+  completedSpins = 0;
   wheelResult.replaceChildren();
+  shopResultLink.hidden = true;
   spinButton.disabled = false;
   spinButton.textContent = "開始轉";
-  byId("wheel-pool").textContent = `${state.preference || "全部推薦"}・${wheelPool.length} 款候選`;
+  byId("wheel-title").textContent = byShop ? "店家轉盤" : "手搖飲轉盤";
+  byId("wheel-pool").textContent = byShop
+    ? `全部推薦店家・${wheelPool.length} 家候選`
+    : `${state.preference || "全部推薦"}・${wheelPool.length} 款候選`;
   dialog.showModal();
   spinButton.focus();
+}
+
+openDrinkWheel.addEventListener("click", () => openWheel(openDrinkWheel, false));
+openShopWheel.addEventListener("click", () => openWheel(openShopWheel, true));
+shopResultLink.addEventListener("click", () => {
+  resetMenuFilters();
+  state.preference = "";
+  state.view = "shop";
+  state.shop = shopResultLink.dataset.shop;
+  dialog.close();
+  render();
 });
 
 spinButton.addEventListener("click", () => {
@@ -275,17 +318,22 @@ spinButton.addEventListener("click", () => {
   const startTransform = `rotate(${rotation}deg)`;
   const endTransform = `rotate(${endRotation}deg)`;
   spinButton.disabled = true;
+  shopResultLink.hidden = true;
   wheelResult.textContent = "轉盤轉動中…";
 
   const showWinner = () => {
     rotation = endRotation;
     disc.style.transform = endTransform;
     wheelResult.replaceChildren();
-    if (drink) wheelResult.append(element("p", "", drink.shop || unspecifiedShop));
+    if (drink && !drink.shopResult) wheelResult.append(element("p", "", drink.shop || unspecifiedShop));
     wheelResult.append(element("strong", "", drink?.name || "白開水"));
     const order = [drink?.order, drink?.custom].filter(Boolean).join(" ｜ ");
     if (order) wheelResult.append(element("p", "order", order));
     if (drink?.note) wheelResult.append(element("p", "drink-note", drink.note));
+    if (drink?.shopResult) {
+      shopResultLink.dataset.shop = drink.shopResult;
+      shopResultLink.hidden = false;
+    }
     spinButton.textContent = "再轉一次";
     spinButton.disabled = false;
     spinButton.focus();
@@ -316,7 +364,7 @@ spinButton.addEventListener("click", () => {
 dialog.addEventListener("close", () => {
   spinAnimation?.cancel();
   spinAnimation = null;
-  byId("open-wheel").focus();
+  wheelOpener.focus();
 });
 
 const easterEggs = {
@@ -425,6 +473,7 @@ const pendingClickMessages = [];
 const confettiColors = ["#2d7251", "#f2bc5b", "#e37e68", "#a46c9f", "#96b9a0"];
 let totalClicks = 0;
 let celebrated = false;
+let certificateReady = false;
 
 function discoverEgg(key) {
   if (eggChecklist.has(key)) discoveries.add(key);
@@ -432,37 +481,47 @@ function discoverEgg(key) {
 }
 
 function flushPageSurprises() {
-  if (messageDialog.open || eggDialog.open) return;
+  if (messageDialog.open || eggDialog.open || certificateDialog.open) return;
   if (pendingClickMessages.length) {
     const milestone = pendingClickMessages.shift();
     showMessage(clickMessages[milestone], "click");
     discoverEgg("click:" + milestone);
     return;
   }
-  if (dialog.open || celebrated || discoveries.size !== eggChecklist.size) return;
+  if (dialog.open) return;
+  if (certificateReady) {
+    certificateReady = false;
+    certificateDialog.showModal();
+    return;
+  }
+  if (celebrated || discoveries.size !== eggChecklist.size) return;
   celebrated = true;
 
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    certificateDialog.showModal();
+    return;
+  }
   const celebration = byId("celebration");
   const confetti = byId("confetti");
-  if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    for (let piece = 0; piece < 64; piece += 1) {
-      const ribbon = element("span", "confetti-piece");
-      ribbon.style.left = (piece / 63) * 100 + "%";
-      ribbon.style.background = confettiColors[piece % confettiColors.length];
-      ribbon.style.animationDelay = (piece % 11) * 65 + "ms";
-      ribbon.style.setProperty("--drift", (piece % 2 ? -1 : 1) * (18 + piece % 46) + "px");
-      ribbon.style.setProperty("--turn", (piece % 2 ? -1 : 1) * (260 + piece * 13) + "deg");
-      confetti.append(ribbon);
-    }
+  for (let piece = 0; piece < 64; piece += 1) {
+    const ribbon = element("span", "confetti-piece");
+    ribbon.style.left = (piece / 63) * 100 + "%";
+    ribbon.style.background = confettiColors[piece % confettiColors.length];
+    ribbon.style.animationDelay = (piece % 11) * 65 + "ms";
+    ribbon.style.setProperty("--drift", (piece % 2 ? -1 : 1) * (18 + piece % 46) + "px");
+    ribbon.style.setProperty("--turn", (piece % 2 ? -1 : 1) * (260 + piece * 13) + "deg");
+    confetti.append(ribbon);
   }
   celebration.hidden = false;
   window.setTimeout(() => {
     celebration.hidden = true;
     confetti.replaceChildren();
+    certificateReady = true;
+    flushPageSurprises();
   }, 4800);
 }
 
-for (const modal of [dialog, eggDialog, messageDialog]) {
+for (const modal of [dialog, eggDialog, messageDialog, certificateDialog]) {
   modal.addEventListener("close", flushPageSurprises);
 }
 document.addEventListener("click", () => {
@@ -476,7 +535,11 @@ document.addEventListener("click", () => {
 for (const { shop, orders, note } of avoidRows) {
   const card = element("article", "avoid-card");
   const list = element("ul");
-  list.append(...orders.map(order => element("li", "", order)));
+  for (const order of orders) {
+    const item = element("li", "", order);
+    appendCalories(item, shop, order.split("・")[0]);
+    list.append(item);
+  }
   card.append(element("h3", "", shop), list, element("p", "", note));
   byId("avoid-list").append(card);
 }
